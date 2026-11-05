@@ -1,0 +1,10 @@
+[package]
+name = "nirux-ipc"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Small X11 state contract for NIRUX processes"
+
+[dependencies]
+x11rb = "0.13"
