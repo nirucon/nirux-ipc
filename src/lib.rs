@@ -198,11 +198,13 @@ impl Atoms {
         atom != NONE && self.get(p) == atom
     }
 
-    /// A `WINDOW` property, `None` when absent or of another type.
+    /// A `WINDOW` property, `None` when absent or not 32-bit. Any type is
+    /// accepted, as the readers before this crate did (`xprop -f NAME 32x`
+    /// writes `CARDINAL`).
     pub fn read_window<C: Connection>(&self, c: &C, w: Window, p: Prop) -> Result<Option<Window>> {
         debug_assert_eq!(p.kind, Kind::Window, "{}", p.name);
         let reply = c
-            .get_property(false, w, self.get(p), AtomEnum::WINDOW, 0, 1)?
+            .get_property(false, w, self.get(p), AtomEnum::ANY, 0, 1)?
             .reply()?;
         Ok(reply
             .value32()
@@ -210,11 +212,12 @@ impl Atoms {
             .filter(|w| *w != NONE))
     }
 
-    /// A `CARDINAL` property, `None` when absent or of another type.
+    /// A `CARDINAL` property, `None` when absent or not 32-bit (any type is
+    /// accepted, like [`read_window`](Self::read_window)).
     pub fn read_cardinal<C: Connection>(&self, c: &C, w: Window, p: Prop) -> Result<Option<u32>> {
         debug_assert_eq!(p.kind, Kind::Cardinal, "{}", p.name);
         let reply = c
-            .get_property(false, w, self.get(p), AtomEnum::CARDINAL, 0, 1)?
+            .get_property(false, w, self.get(p), AtomEnum::ANY, 0, 1)?
             .reply()?;
         Ok(reply.value32().and_then(|mut v| v.next()))
     }
@@ -387,7 +390,7 @@ pub fn wait_ack<C: Pollable>(
 ) -> Result<Option<u32>> {
     wait_property(c, window, atom, timeout, |c| {
         let value = c
-            .get_property(false, window, atom, AtomEnum::CARDINAL, 0, 1)?
+            .get_property(false, window, atom, AtomEnum::ANY, 0, 1)?
             .reply()?
             .value32()
             .and_then(|mut v| v.next());
