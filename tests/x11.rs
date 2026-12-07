@@ -15,12 +15,15 @@ fn ownership_publication_and_stale_property() {
     let mut publisher = Publisher::new(&owner, root, DND).unwrap();
     assert!(Publisher::new(&reader, root, DND).is_err());
     publisher.publish("on").unwrap();
+    owner.sync().unwrap();
     assert_eq!(read(&reader, root, DND).unwrap().unwrap().payload, "on");
     publisher.publish("off").unwrap();
+    owner.sync().unwrap();
     let old = read(&reader, root, DND).unwrap().unwrap();
     assert_eq!(old.payload, "off");
     assert!(publisher.verify().unwrap());
     drop(publisher);
+    owner.sync().unwrap();
     assert_eq!(read(&reader, root, DND).unwrap(), None);
     // Simulate a property left behind by an abruptly disconnected publisher.
     let prop = reader
@@ -58,6 +61,7 @@ fn disconnect_invalidates_state_and_notifies_reader() {
     let root = owner.setup().roots[screen].root;
     let mut publisher = Publisher::new(&owner, root, "CRASH_TEST").unwrap();
     publisher.publish("on").unwrap();
+    owner.sync().unwrap();
     let state = read(&reader, root, "CRASH_TEST").unwrap().unwrap();
     // Bypass clean Drop to model an abrupt process exit.
     std::mem::forget(publisher);
@@ -90,14 +94,16 @@ fn publisher_lives_beside_its_connection_and_reader_follows_changes() {
     let reader = Reader::new(&other, root, "OWNED_TEST").unwrap();
     for value in ["a", "b", "", "b"] {
         app.state.publish(value).unwrap();
+        app.conn.sync().unwrap();
         assert_eq!(reader.read(&other).unwrap().unwrap().payload, value);
     }
     assert_eq!(
         app.state.owner(),
         reader.read(&other).unwrap().unwrap().owner
     );
-    let _ = &app.conn;
+    let conn = Rc::clone(&app.conn);
     drop(app);
+    conn.sync().unwrap();
     assert_eq!(reader.read(&other).unwrap(), None);
 }
 
