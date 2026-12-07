@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (p4-ipc)
+## 0.2.0 (2026-12-07)
 
 0.2.0: nirux-ipc becomes the registry of NIRUX X11 state.
 
