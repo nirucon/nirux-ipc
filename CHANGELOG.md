@@ -10,7 +10,8 @@
   acknowledgements). The names and formats are unchanged, so components built
   before and after this crate interoperate.
 - New `Atoms`: every registered atom interned once, in one round trip, with
-  typed reads and writes and `lock_window`.
+  typed reads and writes and `lock_window`. `Atoms::shared` keeps one set
+  per process.
 - New `wait_property` and `wait_ack`: block on the X connection until a
   property answers, with a timeout, instead of sleep-polling.
 - `Publisher::publish` no longer grabs the server and makes no round trip

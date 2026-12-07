@@ -9,7 +9,8 @@
 //!   next to it and keeping the old one for a release (see
 //!   [`prop::LEGACY_LAUNCHER_SELECTION`]).
 //! - [`Atoms`]: all registered atoms, interned once in a single round trip,
-//!   with typed reads and writes.
+//!   with typed reads and writes ([`Atoms::shared`] keeps one set per
+//!   process).
 //! - [`wait_property`] and [`wait_ack`]: block until a property says what a
 //!   caller waits for, woken by `PropertyNotify` instead of sleep-polling.
 //! - [`Publisher`], [`Reader`] and [`read`]: versioned state with a live,
@@ -175,6 +176,19 @@ impl Atoms {
             atoms,
             utf8: utf8.reply()?.atom,
         })
+    }
+
+    /// The registry atoms of this process's X server, interned on first use
+    /// and kept for the life of the process. Atoms belong to the server, so
+    /// every connection to it shares them; use this only in processes that
+    /// talk to one X server (every NIRUX helper does).
+    pub fn shared<C: Connection>(c: &C) -> Result<&'static Atoms> {
+        static SHARED: std::sync::OnceLock<Atoms> = std::sync::OnceLock::new();
+        if let Some(atoms) = SHARED.get() {
+            return Ok(atoms);
+        }
+        let atoms = Atoms::new(c)?;
+        Ok(SHARED.get_or_init(|| atoms))
     }
 
     pub fn get(&self, p: Prop) -> Atom {
