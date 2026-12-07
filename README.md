@@ -1,33 +1,45 @@
 # nirux-ipc
 
-Small Rust library for a versioned X11 root-window state contract between NIRUX processes.
+Small Rust library that names and carries the X11 state shared between NIRUX processes.
 
 **Status: dev** · Part of the [NIRUX](https://github.com/nirucon/nirux) suite · [MIT License](LICENSE)
 
 ## About
 
-NIRUX components sometimes need to share a small piece of live state, such as
-whether Do Not Disturb is on, without a daemon, a socket or polling. `nirux-ipc`
-does it with plain X11: the provider publishes a value as a root-window property
-and owns a matching selection; readers watch the property and the owner, so a
-value left behind by a crashed provider is never mistaken for a fresh one.
+NIRUX components share small pieces of live state, such as whether the screen
+is locked, studio mode is on or Do Not Disturb is set, through plain X11: root
+window properties, selections and client messages. No daemon, no socket and no
+polling. `nirux-ipc` is the one registry of those names and their formats, so
+every component reads and writes them the same way.
 
 It is a library crate for developers of NIRUX components. There is nothing to
 install as a user.
 
 ## Features
 
-- One key per value: key `DND` becomes the root property `_NIRUX_DND`, and the
-  selection `_NIRUX_DND_OWNER` marks the live provider. Keys are `A-Z`, `0-9`
-  and `_`.
-- Values are UTF-8, versioned (`v1;OWNER;PAYLOAD`) and at most 4096 bytes.
-- `Publisher` owns an unmapped window and the selection, and deletes its
-  property on clean shutdown.
-- `read` returns `Some(Fresh { owner, payload })` only when the recorded owner
-  still holds the selection; otherwise `None`, meaning "unknown, use your normal
+- **Registry** (`nirux_ipc::prop`): every shared name with its type, for
+  example `LOCK_READY` (`_NIRU_LOCK_READY`, a window), `STUDIO`
+  (`_NIRUWM_STUDIO`, text), `PRESENTING` (`_NIRUWM_PRESENTING`, a cardinal)
+  and `IDLE_INHIBIT` (`_NIRU_IDLE_INHIBIT`, text). Names and formats are the
+  wire contract between releases and never change.
+- **Atoms**: `Atoms::new` interns every registered name in one round trip.
+  Typed `read_*`, `write_*`, `delete`, `send_message` and `selection_owner`
+  use the cached atoms, and `find` maps an event's atom back to its name.
+  `lock_window` returns the lock window only while it still exists and is
+  viewable.
+- **Waiting without polling**: `wait_property` and `wait_ack` block in
+  `poll(2)` on the X connection and wake on `PropertyNotify`, with a timeout.
+  niructl uses them for every acknowledgement from the window manager.
+- **Owned state**: key `DND` becomes the root property `_NIRUX_DND`, and the
+  selection `_NIRUX_DND_OWNER` marks the live provider. Values are UTF-8,
+  versioned (`v1;OWNER;PAYLOAD`) and at most 4096 bytes. `read` and `Reader`
+  return `Some(Fresh { owner, payload })` only when the recorded owner still
+  holds the selection; otherwise `None`, meaning "unknown, use your normal
   fallback".
-- The constant `DND` names the Do Not Disturb key; its payload is `on` or `off`.
-- Depends only on `x11rb` 0.13; supports Rust 1.75 and later.
+- `Publisher` takes the key once (the only server grab), then publishes with
+  no grab and no round trip. It holds anything that dereferences to a
+  connection (`&conn`, `Rc` or `Arc`), so it can live beside its connection.
+- Depends only on `x11rb` 0.13 and `libc`; supports Rust 1.75 and later.
 
 ## Requirements
 
@@ -45,15 +57,31 @@ nirux-ipc = { git = "https://github.com/nirucon/nirux-ipc" }
 
 ## Usage
 
-Provider: create a `Publisher` with its X11 connection, root window and an
-uppercase key, then call `publish` whenever the value changes.
+Shared properties: intern once, then read and write by name.
+
+```rust
+let atoms = nirux_ipc::Atoms::new(&conn)?;
+let studio = atoms.read_text(&conn, root, nirux_ipc::prop::STUDIO)?;
+let locked = atoms.lock_window(&conn, root)?.is_some();
+```
+
+Acknowledgements: send a request with a serial, then wait for the answer.
+
+```rust
+let ack = atoms.get(nirux_ipc::prop::WM_LAYOUT_SAVE_ACK);
+let done = nirux_ipc::wait_ack(&conn, root, ack, Duration::from_millis(500), |v| v == serial)?;
+```
+
+Owned state, provider: create a `Publisher` with its X11 connection, root
+window and an uppercase key, then call `publish` whenever the value changes.
 
 ```rust
 let mut publisher = nirux_ipc::Publisher::new(&conn, root, nirux_ipc::DND)?;
 publisher.publish("on")?;
 ```
 
-Reader: subscribe to `PropertyNotify` on the root window and call `read`. Also
+Owned state, reader: subscribe to `PropertyNotify` on the root window and call
+`read` (or keep a `Reader`). Also
 watch the returned `owner` window for `DestroyNotify`. On either event, read
 again.
 
@@ -76,7 +104,7 @@ and the tests on Rust 1.75.
 
 ## Status, disclaimer and how it's made
 
-**Status: dev.** The contract and its tests exist, but no NIRUX component uses this crate yet, and the API may change before one does.
+**Status: dev.** NIRULOCK, NIRUNOTIFY, NIRULAUNCHER and NIRUWM (niructl, niruidle) use the registry from version 0.2.0. The API may still change; the wire names and formats do not.
 
 NIRUX and every niru* project are made by me, Nicklas Rudolfsson
 ([@nirucon](https://github.com/nirucon)), for me. They are tailored to my own
