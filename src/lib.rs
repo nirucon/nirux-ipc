@@ -15,6 +15,8 @@
 //!   caller waits for, woken by `PropertyNotify` instead of sleep-polling.
 //! - [`Publisher`], [`Reader`] and [`read`]: versioned state with a live,
 //!   observable owner (`_NIRUX_<KEY>`), for new keys such as [`DND`].
+//! - `uevent` (feature `uevent`): a kernel device event socket that wakes
+//!   only for the subsystems asked for.
 //!
 //! Readers of owned state must watch both the root property and the returned
 //! owner window. When either changes or the owner is destroyed, read again.
@@ -35,6 +37,9 @@ use x11rb::{
     wrapper::ConnectionExt as _,
     CURRENT_TIME, NONE,
 };
+
+#[cfg(feature = "uevent")]
+pub mod uevent;
 
 pub const DND: &str = "DND";
 const MAX_PAYLOAD: usize = 4096;
@@ -116,6 +121,16 @@ registry! {
     THEME = "_NIRUWM_THEME", Text;
     /// One line per screen, published by the window manager.
     MONITORS = "_NIRUWM_MONITORS", Text;
+    /// "1" while the window manager's session daemon keeps the session
+    /// frugal (on battery, when enabled); absent otherwise. Written as
+    /// `STRING`. Readers stop animations and title scrolling.
+    FRUGAL = "_NIRUX_FRUGAL", Text;
+    /// The window manager's binding mode in effect, or what a pending key
+    /// waits for ("resize", "mark set"); empty in the default mode.
+    WM_MODE = "_NIRUWM_MODE", Text;
+    /// On a client window, not the root: the window's mark (one character),
+    /// kept on the window so a restart of the manager keeps it.
+    WM_MARK = "_NIRUWM_MARK", Text;
 
     // ── Studio, presenting, idle ────────────────────────────────────────
     /// Studio (DAW) mode: "on" or "off". Present means the window manager
@@ -744,6 +759,9 @@ mod tests {
             (prop::PRESENTING, "_NIRUWM_PRESENTING", Kind::Cardinal),
             (prop::IDLE_INHIBIT, "_NIRU_IDLE_INHIBIT", Kind::Text),
             (prop::CONFIG_SERIAL, "_NIRU_CONFIG_SERIAL", Kind::Cardinal),
+            (prop::FRUGAL, "_NIRUX_FRUGAL", Kind::Text),
+            (prop::WM_MODE, "_NIRUWM_MODE", Kind::Text),
+            (prop::WM_MARK, "_NIRUWM_MARK", Kind::Text),
             (
                 prop::LEGACY_LAUNCHER_SELECTION,
                 "_NIRULANCHER_SELECTION",

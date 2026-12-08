@@ -1,6 +1,6 @@
 [package]
 name = "nirux-ipc"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT"
@@ -9,3 +9,7 @@ description = "Small X11 state contract for NIRUX processes"
 [dependencies]
 libc = "0.2"
 x11rb = "0.13"
+
+[features]
+# The kernel uevent socket with a subsystem filter (`nirux_ipc::uevent`).
+uevent = []

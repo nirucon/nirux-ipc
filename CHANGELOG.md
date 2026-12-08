@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (b-ipc): 0.3.0
+
+- New registry names: `prop::FRUGAL` (`_NIRUX_FRUGAL`, root, "1" while
+  frugal mode is on), `prop::WM_MODE` (`_NIRUWM_MODE`, root, the window
+  manager's binding mode) and `prop::WM_MARK` (`_NIRUWM_MARK`, a client
+  window's mark). The names and formats are the ones NIRUWM 0.40 and 0.41
+  already use; NIRUWM and NIRUBAR now take them from the registry.
+- New module `nirux_ipc::uevent` behind the `uevent` feature: a kernel
+  uevent netlink socket that reads udev's broadcast with a classic BPF
+  subsystem filter (the kernel's broadcast without udev), plus `properties`
+  and `murmur2`. It was a copied file in NIRUBAR, NIRUNOTIFY and NIRUWM.
+  Without the feature nothing of it is built.
+
 ## 0.2.0 (2026-12-07)
 
 0.2.0: nirux-ipc becomes the registry of NIRUX X11 state.

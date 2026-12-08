@@ -20,7 +20,8 @@ install as a user.
 - **Registry** (`nirux_ipc::prop`): every shared name with its type, for
   example `LOCK_READY` (`_NIRU_LOCK_READY`, a window), `STUDIO`
   (`_NIRUWM_STUDIO`, text), `PRESENTING` (`_NIRUWM_PRESENTING`, a cardinal)
-  and `IDLE_INHIBIT` (`_NIRU_IDLE_INHIBIT`, text). Names and formats are the
+  `IDLE_INHIBIT` (`_NIRU_IDLE_INHIBIT`, text) and `FRUGAL`
+  (`_NIRUX_FRUGAL`, text). Names and formats are the
   wire contract between releases and never change.
 - **Atoms**: `Atoms::new` interns every registered name in one round trip.
   Typed `read_*`, `write_*`, `delete`, `send_message` and `selection_owner`
@@ -39,6 +40,10 @@ install as a user.
 - `Publisher` takes the key once (the only server grab), then publishes with
   no grab and no round trip. It holds anything that dereferences to a
   connection (`&conn`, `Rc` or `Arc`), so it can live beside its connection.
+- **Device events** (feature `uevent`): `uevent::UeventSocket::open(&["power_supply"])`
+  reads udev's broadcast with a kernel BPF filter, so other devices never
+  wake the process; without udev it falls back to the kernel's broadcast.
+  `uevent::properties` gives the `KEY=value` part of either kind of message.
 - Depends only on `x11rb` 0.13 and `libc`; supports Rust 1.75 and later.
 
 ## Requirements
@@ -95,7 +100,7 @@ match nirux_ipc::read(&conn, root, nirux_ipc::DND)? {
 ## Building from source
 
 ```sh
-cargo test --locked
+cargo test --locked --all-features
 xvfb-run -a cargo test --locked --test x11 -- --ignored
 ```
 
@@ -104,7 +109,7 @@ and the tests on Rust 1.75.
 
 ## Status, disclaimer and how it's made
 
-**Status: dev.** NIRULOCK, NIRUNOTIFY, NIRULAUNCHER and NIRUWM (niructl, niruidle) use the registry from version 0.2.0. The API may still change; the wire names and formats do not.
+**Status: dev.** NIRULOCK, NIRUNOTIFY, NIRULAUNCHER and NIRUWM (niructl, niruidle) use the registry from version 0.2.0; NIRUBAR, NIRUNOTIFY and NIRUWM use the `uevent` module from 0.3.0. The API may still change; the wire names and formats do not.
 
 NIRUX and every niru* project are made by me, Nicklas Rudolfsson
 ([@nirucon](https://github.com/nirucon)), for me. They are tailored to my own
