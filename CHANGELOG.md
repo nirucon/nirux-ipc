@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (b-ipc): 0.3.0
+## 0.3.0 (2026-12-08)
 
 - New registry names: `prop::FRUGAL` (`_NIRUX_FRUGAL`, root, "1" while
   frugal mode is on), `prop::WM_MODE` (`_NIRUWM_MODE`, root, the window
